@@ -87,7 +87,9 @@ theorem sample_brackets (N : ℕ) :
     · linarith [hs j i H,(hb j).2,(ha i).1,ht2.2,ht1.1]
 
 
-theorem construct_data (N : ℕ) : Nonempty (OpticalData N) := by
+theorem construct_data_with_outer_margin (N : ℕ) : ∃ G : OpticalData N,
+    ∀ᶠ d in 𝓝[>] (0:ℝ), ∀ r ∈ Icc (11:ℝ) 15,
+      r * |deriv (deriv (mass (G.metric d))) r| < 2 * deriv (mass (G.metric d)) r := by
   classical
   let z := nodes N
   let W := warp z
@@ -149,6 +151,18 @@ theorem construct_data (N : ℕ) : Nonempty (OpticalData N) := by
     rw [show coord D (S y) = y from coord_center hD.1.ne' y] at hg
     have hp' : 0 < deriv W y := (warp_hasDeriv z y).deriv ▸ weight_pos z (nodes_small N) hy.2.1
     exact ((V_smooth crit (by linarith : 0 < moved W D (S y))).differentiableAt (by simp)).hasDerivAt.comp (S y) hg |>.deriv ▸ mul_neg_of_neg_of_pos hu hp'
+  have outerMargin : ∀ᶠ t in 𝓝[>] (0:ℝ), ∀ r ∈ Icc (11:ℝ) 15,
+      r * |deriv (deriv (mass (f t))) r| < 2 * deriv (mass (f t)) r := by
+    filter_upwards [ok] with t ho
+    intro r hr
+    let v := blend (t^4) crit (5/2)
+    have off : f t =ᶠ[𝓝 r] F v := off_eq hout hD.1 (by
+      rw [abs_of_nonneg (by linarith [hr.1] : 0 ≤ r-2)]; linarith [hr.1,hD.2]) _
+    have eq : mass (f t) =ᶠ[𝓝 r] mass (F v) := off.mono fun x hx => by simp [mass,hx]
+    rw [eq.deriv.deriv_eq,eq.deriv_eq]
+    apply stress _ (by linarith [hr.1])
+    dsimp [v,blend,crit]
+    nlinarith [ho.1.2]
   refine ⟨{
     metric := f
     horizon := h
@@ -161,13 +175,14 @@ theorem construct_data (N : ℕ) : Nonempty (OpticalData N) := by
     exterior := ok.mono fun t ho => (G t ho.1).1
     accessible := ?_
     flat := ?_
-    slopes := ?_ }⟩
+    slopes := ?_ },outerMargin⟩
   · intro i j hij
     apply Set.disjoint_left.mpr; intro t hi hj'
     have inv (x : ℝ) : S (coord D x) = x := center_coord hD.1.ne' x
     have inside (k : Fin N) (hk : t ∈ Ioo ((S ∘ a) k) ((S ∘ b) k)) : coord D t ∈ Ioo (a k) (b k) := by
       exact ⟨Smono.lt_iff_lt.mp ((inv t).symm ▸ hk.1),Smono.lt_iff_lt.mp ((inv t).symm ▸ hk.2)⟩
     exact Set.disjoint_left.mp (hdis hij) (inside i hi) (inside j hj')
+
   · intro i
     filter_upwards [ok] with t ho
     exact ⟨(G t ho.1).2.trans (Srange _ (hval i (a i) (by simp)).1).1,
@@ -237,5 +252,9 @@ theorem construct_data (N : ℕ) : Nonempty (OpticalData N) := by
     nlinarith only [ha,mul_nonneg (sub_nonneg.mpr ho.2.2) (sub_nonneg.mpr hq.le),
       mul_nonneg ho.1.1.le (sub_nonneg.mpr hv'.le)]
 
+
+theorem construct_data (N : ℕ) : Nonempty (OpticalData N) := by
+  obtain ⟨G,_⟩ := construct_data_with_outer_margin N
+  exact ⟨G⟩
 
 end Deflection.Samples

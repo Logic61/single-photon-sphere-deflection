@@ -8,7 +8,7 @@ Only external dependencies are imported. No project declaration is trusted as an
 def main : IO Unit := do
   initSearchPath (← findSysroot)
   let modules : Array Name := #[`Deflection, `Profile, `Background, `Annulus, `Samples,
-    `Observer, `Rescale, `Relativity]
+    `Observer, `Rescale, `Relativity, `Scattering, `ScatteringPerturb, `ScatteringPeaks]
   let mut external : Array Import := #[]
   let mut declarations : Std.HashMap Name ConstantInfo := {}
   let mut runtimeOnly := 0
@@ -27,15 +27,18 @@ def main : IO Unit := do
         throw <| IO.userError s!"Unexpected project axiom: {ci.name}"
       declarations := declarations.insert ci.name ci
   let base ← importModules external {} 0
-  let mainName := `Deflection.arbitrarily_many_deflection_peaks
-  if base.contains mainName then
-    throw <| IO.userError "Target theorem was already present before replay"
+  let targets : Array (Name × Name) := #[
+    (`Deflection.arbitrarily_many_deflection_peaks, `Deflection.ArbitrarilyManyPeaks),
+    (`Deflection.Scattering.arbitrarily_many_scattering_peaks, `Deflection.Scattering.ArbitrarilyManyScatteringPeaks)]
   let checked ← base.replay declarations
-  let some (.thmInfo theoremInfo) := checked.find? mainName
-    | throw <| IO.userError "Target theorem missing after replay"
-  unless theoremInfo.type == .const `Deflection.ArbitrarilyManyPeaks [] do
-    throw <| IO.userError "Unexpected type of target theorem"
+  for (mainName, statement) in targets do
+    if base.contains mainName then
+      throw <| IO.userError s!"Target theorem already present before replay: {mainName}"
+    let some (.thmInfo theoremInfo) := checked.find? mainName
+      | throw <| IO.userError s!"Target theorem missing after replay: {mainName}"
+    unless theoremInfo.type == .const statement [] do
+      throw <| IO.userError s!"Unexpected type: {mainName}"
+    IO.println s!"Checked {mainName} : {statement}"
   IO.println s!"Kernel replay passed for {modules.size} project modules and {declarations.size} declarations."
   IO.println s!"Excluded {runtimeOnly} compiler/runtime declarations from kernel replay."
-  IO.println s!"Checked {mainName} : Deflection.ArbitrarilyManyPeaks"
 

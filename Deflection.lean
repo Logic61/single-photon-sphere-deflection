@@ -147,18 +147,18 @@ theorem secant_lower_bound {V : ℝ → ℝ} {p : ℝ} (hp : p < 10)
 
 def envelope (p c r : ℝ) := (2/(p^2 * Real.sqrt c)) * (r-p)^(-(1/2) : ℝ)
 
-theorem linear_gap_estimate {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p < 10)
-    (hc : 0 < c) (hU : ContinuousOn U (Icc p 10))
-    (hgap : ∀ r ∈ Ioc p 10, c*(r-p) ≤ U p - U r) :
-    IntervalIntegrable (kernel U p) volume p 10 ∧
-      angle U p ≤ ∫ r in p..10, envelope p c r := by
-  have hpow := (intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 10-p)
+theorem linear_gap_to {T : ℝ} {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p < T)
+    (hc : 0 < c) (hU : ContinuousOn U (Icc p T))
+    (hgap : ∀ r ∈ Ioc p T, c*(r-p) ≤ U p - U r) :
+    IntervalIntegrable (kernel U p) volume p T ∧
+      (∫ r in p..T, kernel U p r) ≤ ∫ r in p..T, envelope p c r := by
+  have hpow := (intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := T-p)
     (r := -(1/2 : ℝ)) (by norm_num)).comp_sub_right p
-  have Hpow : IntervalIntegrable (fun r : ℝ => (r-p)^(-(1/2) : ℝ)) volume p 10 := by
+  have Hpow : IntervalIntegrable (fun r : ℝ => (r-p)^(-(1/2) : ℝ)) volume p T := by
     simpa only [zero_add, sub_add_cancel] using hpow
-  have henv : IntervalIntegrable (envelope p c) volume p 10 :=
+  have henv : IntervalIntegrable (envelope p c) volume p T :=
     Hpow.const_mul (2/(p^2 * Real.sqrt c))
-  have hker (r : ℝ) (hr : r ∈ Ioc p 10) : kernel U p r ≤ envelope p c r := by
+  have hker (r : ℝ) (hr : r ∈ Ioc p T) : kernel U p r ≤ envelope p c r := by
     have ht := sub_pos.mpr hr.1
     have hs := Real.sqrt_le_sqrt (hgap r hr)
     rw [Real.sqrt_mul hc.le] at hs
@@ -172,7 +172,7 @@ theorem linear_gap_estimate {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p
         apply div_le_div_of_nonneg_left (by norm_num) hbot
         exact mul_le_mul hpp hs (by positivity) (sq_nonneg _)
       _ = _ := by simp [div_eq_mul_inv, mul_inv_rev]; ring
-  have hmeas : AEStronglyMeasurable (kernel U p) (volume.restrict (Ι p 10)) := by
+  have hmeas : AEStronglyMeasurable (kernel U p) (volume.restrict (Ι p T)) := by
     rw [uIoc_of_le hp10.le]
     apply ContinuousOn.aestronglyMeasurable _ measurableSet_Ioc
     apply continuousOn_const.div
@@ -180,7 +180,7 @@ theorem linear_gap_estimate {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p
     · intro r hr
       have hpos := (mul_pos hc (sub_pos.mpr hr.1)).trans_le (hgap r hr)
       exact mul_ne_zero (pow_ne_zero 2 (hp.trans hr.1).ne') (Real.sqrt_pos.2 hpos).ne'
-  have hint : IntervalIntegrable (kernel U p) volume p 10 := by
+  have hint : IntervalIntegrable (kernel U p) volume p T := by
     apply henv.mono_fun' hmeas
     rw [uIoc_of_le hp10.le]
     filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
@@ -188,6 +188,12 @@ theorem linear_gap_estimate {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p
     simpa [Real.norm_eq_abs, abs_of_nonneg hn] using hker r hr
   exact ⟨hint, intervalIntegral.integral_mono_on_of_le_Ioo hp10.le hint henv
     (fun r hr => hker r ⟨hr.1,hr.2.le⟩)⟩
+
+theorem linear_gap_estimate {U : ℝ → ℝ} {p c : ℝ} (hp : 0 < p) (hp10 : p < 10)
+    (hc : 0 < c) (hU : ContinuousOn U (Icc p 10))
+    (hgap : ∀ r ∈ Ioc p 10, c*(r-p) ≤ U p - U r) :
+    IntervalIntegrable (kernel U p) volume p 10 ∧
+      angle U p ≤ ∫ r in p..10, envelope p c r := linear_gap_to hp hp10 hc hU hgap
 
 theorem exterior_ray_properties {f : ℝ → ℝ} {h ph : ℝ} (g : Exterior f h ph) :
     StrictMonoOn (impact (potential f)) (Ioo ph 10) ∧
@@ -231,45 +237,51 @@ structure OpticalData (N : ℕ) where
   slopes : ∀ i, ∀ y ∈ ({left i, right i} : Set ℝ), ∃ c > 0,
     ∀ᶠ d in 𝓝[>] (0:ℝ), ∀ r ∈ Ioc y 10, c*(r-y) ≤ potential (metric d) y - potential (metric d) r
 
+theorem OpticalData.sample_high {N : ℕ} (G : OpticalData N) (i : Fin N) (B : ℝ) :
+    ∀ᶠ d in 𝓝[>] (0:ℝ), B < angle (potential (G.metric d)) (G.sample i) := by
+  let U := fun d => potential (G.metric d)
+  have hp : ∀ᶠ d in 𝓝[>] (0:ℝ), G.sample i ∈ Ioo (G.sphere d) 10 := by
+    filter_upwards [G.accessible i] with d h
+    exact ⟨h.1.trans (G.bracket i).1, (G.bracket i).2.trans h.2⟩
+  obtain ⟨K,hK,hflat⟩ := G.flat i
+  have A : 0 < 2/(100*K) := by positivity
+  have lim : Tendsto (fun d : ℝ => (2/(100*K))*d⁻¹) (𝓝[>] 0) atTop :=
+    tendsto_inv_nhdsGT_zero.const_mul_atTop A
+  filter_upwards [G.exterior, hp, hflat, self_mem_nhdsWithin, (tendsto_atTop.1 lim (B+1))]
+    with d g hsi hf hd hb
+  have hsp := ((g.radii.1.trans g.radii.2.1).trans hsi.1)
+  have h := flat_interval_gain hsp hd hK hf.1 ((exterior_ray_properties g).2 _ hsi) hf.2
+  change B+1 ≤ (2/(100*K))*d⁻¹ at hb
+  rw [div_mul_eq_div_div, div_eq_mul_inv (2/(100*K)) d] at h
+  linarith
+
+theorem OpticalData.endpoint_low {N : ℕ} (G : OpticalData N) (i : Fin N) (y : ℝ)
+    (hy : y ∈ ({G.left i, G.right i} : Set ℝ)) :
+    ∃ B : ℝ, ∀ᶠ d in 𝓝[>] (0:ℝ), angle (potential (G.metric d)) y ≤ B := by
+  let U := fun d => potential (G.metric d)
+  obtain ⟨c,hc,hslope⟩ := G.slopes i y hy
+  refine ⟨∫ r in y..10, envelope y c r, ?_⟩
+  filter_upwards [G.exterior, G.accessible i, hslope] with d g ha hgap
+  have hyD : y ∈ Ioo (G.sphere d) 10 := by
+    rcases hy with h | h
+    · subst y; exact ⟨ha.1, ((G.bracket i).1.trans (G.bracket i).2).trans ha.2⟩
+    · have e : y = G.right i := h; subst y; exact ⟨(ha.1.trans (G.bracket i).1).trans (G.bracket i).2, ha.2⟩
+  have hcont : ContinuousOn (U d) (Icc y 10) := fun r hr =>
+    (differentiableAt_of_deriv_ne_zero (g.decreasing r (hyD.1.trans_le hr.1)).ne).continuousAt.continuousWithinAt
+  exact (linear_gap_estimate ((g.radii.1.trans g.radii.2.1).trans hyD.1) hyD.2 hc hcont hgap).2
+
 theorem sample_witness {N : ℕ} (G : OpticalData N) {P : ℝ → Prop} (extra : ∀ᶠ d in 𝓝[>] (0:ℝ), P d) :
     ∃ d, P d ∧ Exterior (G.metric d) (G.horizon d) (G.sphere d) ∧
       (∀ i, angle (potential (G.metric d)) (G.left i) < angle (potential (G.metric d)) (G.sample i) ∧
         angle (potential (G.metric d)) (G.right i) < angle (potential (G.metric d)) (G.sample i)) ∧
       ∀ i, G.sphere d < G.left i ∧ G.right i < 10 := by
   let U := fun d => potential (G.metric d)
-  have hp i : ∀ᶠ d in 𝓝[>] (0:ℝ), G.sample i ∈ Ioo (G.sphere d) 10 := by
-    filter_upwards [G.accessible i] with d h
-    exact ⟨h.1.trans (G.bracket i).1, (G.bracket i).2.trans h.2⟩
-  have high i (B : ℝ) : ∀ᶠ d in 𝓝[>] (0:ℝ), B < angle (U d) (G.sample i) := by
-    obtain ⟨K,hK,hflat⟩ := G.flat i
-    have A : 0 < 2/(100*K) := by positivity
-    have lim : Tendsto (fun d : ℝ => (2/(100*K))*d⁻¹) (𝓝[>] 0) atTop :=
-      tendsto_inv_nhdsGT_zero.const_mul_atTop A
-    filter_upwards [G.exterior, hp i, hflat, self_mem_nhdsWithin, (tendsto_atTop.1 lim (B+1))]
-      with d g hsi hf hd hb
-    have hsp := ((g.radii.1.trans g.radii.2.1).trans hsi.1)
-    have h := flat_interval_gain hsp hd hK hf.1 ((exterior_ray_properties g).2 _ hsi) hf.2
-    change B+1 ≤ (2/(100*K))*d⁻¹ at hb
-    rw [div_mul_eq_div_div, div_eq_mul_inv (2/(100*K)) d] at h
-    linarith
-  have low i (y : ℝ) (hy : y ∈ ({G.left i,G.right i} : Set ℝ)) :
-      ∃ B : ℝ, ∀ᶠ d in 𝓝[>] (0:ℝ), angle (U d) y ≤ B := by
-    obtain ⟨c,hc,hslope⟩ := G.slopes i y hy
-    refine ⟨∫ r in y..10, envelope y c r, ?_⟩
-    filter_upwards [G.exterior, G.accessible i, hslope] with d g ha hgap
-    have hyD : y ∈ Ioo (G.sphere d) 10 := by
-      rcases hy with h | h
-      · subst y; exact ⟨ha.1, ((G.bracket i).1.trans (G.bracket i).2).trans ha.2⟩
-      · have e : y = G.right i := h; subst y; exact ⟨(ha.1.trans (G.bracket i).1).trans (G.bracket i).2, ha.2⟩
-    have hcont : ContinuousOn (U d) (Icc y 10) := fun r hr =>
-      (differentiableAt_of_deriv_ne_zero (g.decreasing r (hyD.1.trans_le hr.1)).ne).continuousAt.continuousWithinAt
-    exact (linear_gap_estimate ((g.radii.1.trans g.radii.2.1).trans hyD.1) hyD.2 hc hcont hgap).2
   have hbr i : ∀ᶠ d in 𝓝[>] (0:ℝ),
       angle (U d) (G.left i) < angle (U d) (G.sample i) ∧
       angle (U d) (G.right i) < angle (U d) (G.sample i) := by
-    obtain ⟨L,hL⟩ := low i (G.left i) (by simp)
-    obtain ⟨R,hR⟩ := low i (G.right i) (by simp)
-    filter_upwards [hL,hR,high i L,high i R] with d h1 h2 h3 h4
+    obtain ⟨L,hL⟩ := G.endpoint_low i (G.left i) (by simp)
+    obtain ⟨R,hR⟩ := G.endpoint_low i (G.right i) (by simp)
+    filter_upwards [hL,hR,G.sample_high i L,G.sample_high i R] with d h1 h2 h3 h4
     exact ⟨h1.trans_lt h3,h2.trans_lt h4⟩
   exact (extra.and (G.exterior.and ((eventually_all.mpr hbr).and (eventually_all.mpr G.accessible)))).exists
 

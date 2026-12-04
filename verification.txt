@@ -1,14 +1,19 @@
 Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)
-✔ [2376/2384] Built Profile
-✔ [2377/2384] Built Deflection
-✔ [2378/2384] Built Background
-✔ [2379/2384] Built Annulus
-✔ [2380/2384] Built Samples
-✔ [2381/2384] Built Observer
-✔ [2382/2384] Built Rescale
-ℹ [2383/2384] Built Relativity
+✔ [2423/2434] Built Profile
+✔ [2424/2434] Built Deflection
+✔ [2425/2434] Built Background
+✔ [2426/2434] Built Annulus
+✔ [2427/2434] Built Samples
+✔ [2428/2434] Built Observer
+✔ [2429/2434] Built Scattering
+✔ [2430/2434] Built Rescale
+✔ [2431/2434] Built ScatteringPerturb
+ℹ [2432/2434] Built Relativity
 info: ././././Relativity.lean:70:0: 'Deflection.arbitrarily_many_deflection_peaks' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2433/2434] Built ScatteringPeaks
+info: ././././ScatteringPeaks.lean:228:0: 'Deflection.Scattering.arbitrarily_many_scattering_peaks' depends on axioms: [propext, Classical.choice, Quot.sound]
 Build completed successfully.
-Kernel replay passed for 8 project modules and 207 declarations.
-Excluded 19 compiler/runtime declarations from kernel replay.
 Checked Deflection.arbitrarily_many_deflection_peaks : Deflection.ArbitrarilyManyPeaks
+Checked Deflection.Scattering.arbitrarily_many_scattering_peaks : Deflection.Scattering.ArbitrarilyManyScatteringPeaks
+Kernel replay passed for 11 project modules and 253 declarations.
+Excluded 19 compiler/runtime declarations from kernel replay.
